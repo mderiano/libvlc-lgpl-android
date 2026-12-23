@@ -163,6 +163,12 @@ grep -m1 '^  \$ ' "$BUILD_DIR/config.log" > "$OUT/vlc-configure-invocation.txt" 
 
 NATIVE_DIR="$(mktemp -d)"
 ( cd "$NATIVE_DIR" && unzip -q -o "$OUT/$AAR_NAME" 'jni/*' ) || true
+# VLC treats SFTP as optional. A successful build without the module is a regression.
+if ! LC_ALL=C grep -aFq 'SSH-2.0-libssh2_1.11.1' "$NATIVE_DIR/jni/$ABI/libvlc.so" ||
+   ! grep -q 'sftp' "$BUILD_DIR/libvlc-link.map"; then
+  echo "ERROR: the SFTP plugin with libssh2 1.11.1 is missing from libvlc.so" >&2
+  exit 1
+fi
 {
   cd "$OUT"
   sha256sum "$AAR_NAME"

@@ -1,0 +1,27 @@
+From 4d13e6f49478a6f292258546008c227eb3525694 Mon Sep 17 00:00:00 2001
+From: Mathieu <mderiano@gmail.com>
+Date: Wed, 23 Dec 2026 10:09:51 +0100
+Subject: [PATCH] contrib: use the explicit static link flags for Android SFTP
+
+---
+ contrib/src/ssh2/rules.mak | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/contrib/src/ssh2/rules.mak b/contrib/src/ssh2/rules.mak
+index 99d0c56..ad68345 100644
+--- a/contrib/src/ssh2/rules.mak
++++ b/contrib/src/ssh2/rules.mak
+@@ -23,7 +23,9 @@ ssh2: libssh2-$(LIBSSH2_VERSION).tar.gz .sum-ssh2
+ 	$(UNPACK)
+ 	$(UPDATE_AUTOCONFIG)
+ 	$(APPLY) $(SRC)/ssh2/no-tests.patch
+-	$(call pkg_static,"libssh2.pc.in")
++	# The static build already exports LIBS. libgcrypt.pc may require a missing
++	# gpg-error.pc, making VLC silently skip the entire SFTP access module.
++	sed -i.orig '/^Requires/d' $(UNPACK_DIR)/libssh2.pc.in
+ ifdef HAVE_WINSTORE
+ 	$(APPLY) $(SRC)/ssh2/winrt-no-agent.patch
+ endif
+-- 
+2.54.0 (Apple Git-157)
+
