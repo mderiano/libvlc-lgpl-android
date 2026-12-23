@@ -1,0 +1,73 @@
+From bb60dca5be4125b45fc953c30aa1278fb734bfe0 Mon Sep 17 00:00:00 2001
+From: Mathieu <mderiano@gmail.com>
+Date: Wed, 23 Dec 2026 09:45:03 +0100
+Subject: [PATCH] contrib: update libssh2 to 1.11.1 for Android
+
+Keep SFTP and the static libgcrypt backend. Set its link dependencies at configure time and adapt the cross-build tests patch for 1.11.1.
+---
+ contrib/src/ssh2/SHA512SUMS     |  2 +-
+ contrib/src/ssh2/no-tests.patch | 10 +++++-----
+ contrib/src/ssh2/rules.mak      |  7 +++----
+ 3 files changed, 9 insertions(+), 10 deletions(-)
+
+diff --git a/contrib/src/ssh2/SHA512SUMS b/contrib/src/ssh2/SHA512SUMS
+index dc742eb..ff4ea94 100644
+--- a/contrib/src/ssh2/SHA512SUMS
++++ b/contrib/src/ssh2/SHA512SUMS
+@@ -1 +1 @@
+-e064ee1089eb8e6cd5fa2617f4fd8ff56c2721c5476775a98bdb68c6c4ee4d05c706c3bb0eb479a27a8ec0b17a8a5ef43e1d028ad3f134519aa582d3981a3a30  libssh2-1.10.0.tar.gz
++8703636fc28f0b12c8171712f3d605e0466a5bb9ba06e136c3203548fc3408ab07defd71dc801d7009a337e1e02fd60e8933a2a526d5ef0ce53153058d201233  libssh2-1.11.1.tar.gz
+diff --git a/contrib/src/ssh2/no-tests.patch b/contrib/src/ssh2/no-tests.patch
+index 3e4b396..7a1b226 100644
+--- a/contrib/src/ssh2/no-tests.patch
++++ b/contrib/src/ssh2/no-tests.patch
+@@ -1,10 +1,10 @@
+---- libssh2-1.4.3/Makefile.am.orig	2014-01-24 18:42:51.602763926 +0100
+-+++ libssh2-1.4.3/Makefile.am	2014-01-24 18:42:58.522873002 +0100
+-@@ -1,6 +1,6 @@
++--- a/Makefile.am
+++++ b/Makefile.am
++@@ -3,7 +3,6 @@
+  AUTOMAKE_OPTIONS = foreign nostdinc
+  
+--SUBDIRS = src tests docs
+-+SUBDIRS = src docs
++ SUBDIRS = src docs
++-SUBDIRS += tests
+  if BUILD_EXAMPLES
+  SUBDIRS += example
+  endif
+diff --git a/contrib/src/ssh2/rules.mak b/contrib/src/ssh2/rules.mak
+index 81633d4..99d0c56 100644
+--- a/contrib/src/ssh2/rules.mak
++++ b/contrib/src/ssh2/rules.mak
+@@ -1,7 +1,7 @@
+ # ssh2
+ 
+-LIBSSH2_VERSION := 1.10.0
+-LIBSSH2_URL := http://www.libssh2.org/download/libssh2-$(LIBSSH2_VERSION).tar.gz
++LIBSSH2_VERSION := 1.11.1
++LIBSSH2_URL := https://libssh2.org/download/libssh2-$(LIBSSH2_VERSION).tar.gz
+ 
+ ifdef BUILD_NETWORK
+ PKGS += ssh2
+@@ -23,7 +23,6 @@ ssh2: libssh2-$(LIBSSH2_VERSION).tar.gz .sum-ssh2
+ 	$(UNPACK)
+ 	$(UPDATE_AUTOCONFIG)
+ 	$(APPLY) $(SRC)/ssh2/no-tests.patch
+-	$(APPLY) $(SRC)/ssh2/0001-fix-gcrypt-linking.patch
+ 	$(call pkg_static,"libssh2.pc.in")
+ ifdef HAVE_WINSTORE
+ 	$(APPLY) $(SRC)/ssh2/winrt-no-agent.patch
+@@ -32,7 +31,7 @@ endif
+ 
+ DEPS_ssh2 = gcrypt $(DEPS_gcrypt)
+ 
+-SSH2_CONF := --disable-examples-build --with-libgcrypt --without-openssl --without-mbedtls
++SSH2_CONF := --disable-examples-build --with-crypto=libgcrypt LIBS="-lgcrypt -lgpg-error"
+ 
+ .ssh2: ssh2
+ 	$(RECONF)
+-- 
+2.54.0 (Apple Git-157)
+
