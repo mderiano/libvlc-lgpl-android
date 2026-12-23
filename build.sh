@@ -42,6 +42,7 @@ WORK="$PWD/work"
 OUT="$PWD/out"
 PREPARE_ONLY=0
 RUN_CHECK=1
+export QUEST_WITHOUT_SFTP="${QUEST_WITHOUT_SFTP:-0}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -69,6 +70,10 @@ case "$LICENSE_FLAG" in
   *) echo "license must be l (LGPL 3) or a (LGPL 2.1, no TLS): got '$LICENSE_FLAG'" >&2; exit 2 ;;
 esac
 
+if [ "$QUEST_WITHOUT_SFTP" = 1 ] && [ "$ABI" != arm64-v8a ]; then
+  echo "The Quest build requires arm64-v8a" >&2
+  exit 2
+fi
 mkdir -p "$WORK" "$OUT"
 WORK="$(cd "$WORK" && pwd)"
 OUT="$(cd "$OUT" && pwd)"
@@ -163,8 +168,16 @@ grep -m1 '^  \$ ' "$BUILD_DIR/config.log" > "$OUT/vlc-configure-invocation.txt" 
 
 NATIVE_DIR="$(mktemp -d)"
 ( cd "$NATIVE_DIR" && unzip -q -o "$OUT/$AAR_NAME" 'jni/*' ) || true
-# VLC treats SFTP as optional. A successful build without the module is a regression.
-if ! LC_ALL=C grep -aFq 'SSH-2.0-libssh2_1.11.1' "$NATIVE_DIR/jni/$ABI/libvlc.so" ||
+# Only the explicit Quest build omits the optional SFTP access module.
+test -s "$NATIVE_DIR/jni/$ABI/libvlc.so" && test -s "$BUILD_DIR/libvlc-link.map" || exit 1
+if [ "$QUEST_WITHOUT_SFTP" = 1 ]; then
+  if grep -Eq 'libsftp_plugin|libssh2[.]a' "$BUILD_DIR/libvlc-link.map" ||
+     LC_ALL=C grep -aiFq 'libssh2' "$NATIVE_DIR/jni/$ABI/libvlc.so" ||
+     [ -e "$VLC/contrib/$TUPLE/lib/libssh2.a" ]; then
+    echo "ERROR: SFTP or libssh2 found in the Quest build" >&2
+    exit 1
+  fi
+elif ! LC_ALL=C grep -aFq 'SSH-2.0-libssh2_1.11.1' "$NATIVE_DIR/jni/$ABI/libvlc.so" ||
    ! grep -q 'sftp' "$BUILD_DIR/libvlc-link.map"; then
   echo "ERROR: the SFTP plugin with libssh2 1.11.1 is missing from libvlc.so" >&2
   exit 1
@@ -180,6 +193,7 @@ fi
   echo "libvlc-lgpl-android build"
   echo "libvlc version : ${LIBVLC_VERSION} (matches org.videolan.android:libvlc-all:${LIBVLC_VERSION})"
   echo "ABI            : ${ABI}"
+  echo "QUEST_WITHOUT_SFTP: ${QUEST_WITHOUT_SFTP}"
   echo "license flag   : ${LICENSE_FLAG}  (compile-libvlc.sh --license ${LICENSE_FLAG}: l = LGPL 3 + ad-clauses, a = LGPL 2.1 + ad-clauses)"
   echo "built at       : $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "NDK            : ${NDK_REVISION} ($ANDROID_NDK)"

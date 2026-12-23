@@ -1,0 +1,28 @@
+From 86280731059512e781a2eb9c49c65d894713b0bd Mon Sep 17 00:00:00 2001
+From: Mathieu <mderiano@gmail.com>
+Date: Wed, 23 Dec 2026 10:49:55 +0100
+Subject: [PATCH] android: allow Quest builds without the optional SFTP module
+
+---
+ buildsystem/compile-libvlc.sh | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/buildsystem/compile-libvlc.sh b/buildsystem/compile-libvlc.sh
+index 7749946..03790e1 100755
+--- a/buildsystem/compile-libvlc.sh
++++ b/buildsystem/compile-libvlc.sh
+@@ -547,6 +547,11 @@ case $AVLC_CONTRIB_LICENSE in
+ esac
+ 
+ # Recorded in the build log (BUILD-INFO.txt of the LGPL recipe picks these lines up)
++if [ "${QUEST_WITHOUT_SFTP:-0}" = "1" ]; then
++    VLC_CONTRIB_ARGS="$VLC_CONTRIB_ARGS --disable-ssh2"
++    VLC_CONFIGURE_ARGS="$VLC_CONFIGURE_ARGS --disable-sftp"
++fi
++
+ echo "BUILD-OPTIONS license: ${AVLC_CONTRIB_LICENSE}"
+ echo "BUILD-OPTIONS contrib-bootstrap:" $VLC_CONTRIB_ARGS
+ echo "BUILD-OPTIONS vlc-configure:" $VLC_CONFIGURE_ARGS
+-- 
+2.54.0 (Apple Git-157)
+

@@ -23,6 +23,10 @@ on:
         type: choice
         options: [l, a]
         default: l
+      quest_without_sftp:
+        description: "Quest only, omit SFTP and libssh2 (single arm64-v8a build, no publication)"
+        type: boolean
+        default: false
       release:
         description: "Publish a GitHub release when the four audits pass (abi = all only)"
         type: boolean
@@ -47,7 +51,13 @@ jobs:
       - id: p
         env:
           ABI_INPUT: ${{ inputs.abi }}
+          QUEST: ${{ inputs.quest_without_sftp }}
+          PUBLISH: ${{ inputs.release }}
         run: |
+          if [ "$QUEST" = true ] && { [ "$ABI_INPUT" != arm64-v8a ] || [ "$PUBLISH" != false ]; }; then
+            echo "Quest requires one arm64-v8a build with release disabled" >&2
+            exit 1
+          fi
           if [ "$ABI_INPUT" = all ]; then
             echo 'abis=["arm64-v8a","armeabi-v7a","x86","x86_64"]' >> "$GITHUB_OUTPUT"
           else
@@ -115,6 +125,7 @@ jobs:
           # The image's own user (uid 499, "videolan") runs the build, as in VideoLAN's CI.
           docker run --rm \
             -e GITHUB_RUN_ID -e GITHUB_REPOSITORY -e GITHUB_SERVER_URL -e GITHUB_SHA \
+            -e QUEST_WITHOUT_SFTP=${{ inputs.quest_without_sftp && '1' || '0' }} \
             -e VLC_TARBALLS=/tarballs \
             -v "$GITHUB_WORKSPACE:/recipe:ro" \
             -v "$RUNNER_TEMP/work:/work" \
@@ -242,7 +253,7 @@ jobs:
           retention-days: 90
 
       - name: Publish the release (four audits passed)
-        if: success() && inputs.release
+        if: success() && inputs.release && !inputs.quest_without_sftp
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
